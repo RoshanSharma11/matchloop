@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Matchloop Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- IDLE OVERLAY — shown until first simulation -->
+    <div id="idle-overlay">
+      <div class="idle-card">
+        <div class="idle-title">Matchloop Simulator</div>
+        <div class="idle-sub">
+          Visualise millions of trades processed by a lock-free, sub-microsecond
+          matching engine. Pick a scenario to begin.
+        </div>
+        <div class="idle-preset-grid">
+          <div
+            class="idle-preset"
+            onclick="
+              applyPreset('baseline');
+              dismissOverlay();
+            "
+          >
+            <div class="p-name">Baseline</div>
+            <div class="p-desc">1K intents · 1 engine · steady</div>
+          </div>
+          <div
+            class="idle-preset"
+            onclick="
+              applyPreset('stress');
+              dismissOverlay();
+            "
+          >
+            <div class="p-name">Stress</div>
+            <div class="p-desc">100K intents · 4 engines · steady</div>
+          </div>
+          <div
+            class="idle-preset"
+            onclick="
+              applyPreset('peak');
+              dismissOverlay();
+            "
+          >
+            <div class="p-name">Peak Load</div>
+            <div class="p-desc">1M intents · 8 engines · burst</div>
+          </div>
+          <div
+            class="idle-preset"
+            onclick="
+              applyPreset('ultra');
+              dismissOverlay();
+            "
+          >
+            <div class="p-name">Ultra</div>
+            <div class="p-desc">5M intents · 16 engines · burst</div>
+          </div>
+        </div>
+        <div class="idle-custom" onclick="dismissOverlay()">
+          Configure manually →
+        </div>
+      </div>
+    </div>
+
+    <!-- APP SHELL -->
+    <div id="app">
+      <!-- ── Header ── -->
+      <header id="header">
+        <div class="logo">Matchloop Simulator</div>
+        <div class="spacer"></div>
+        <div id="status-badge" class="status-badge stopped">
+          <div class="dot"></div>
+          <span id="status-text">Idle</span>
+        </div>
+        <a
+          href="https://github.com/RoshanSharma11/matchloop"
+          target="_blank"
+          style="
+            font-size: 11px;
+            color: var(--text-sec);
+            text-decoration: none;
+            margin-left: 12px;
+          "
+        >
+          GitHub ↗
+        </a>
+      </header>
+
+      <!-- ── Sidebar ── -->
+      <aside id="sidebar">
+        <!-- Presets -->
+        <div>
+          <div class="section-label">Scenarios</div>
+          <div class="preset-grid">
+            <button
+              class="preset-btn"
+              onclick="applyPreset('baseline')"
+              id="preset-baseline"
+            >
+              <span class="preset-name">Baseline</span>
+              <span class="preset-sub">1K · 1 engine</span>
+            </button>
+            <button
+              class="preset-btn"
+              onclick="applyPreset('stress')"
+              id="preset-stress"
+            >
+              <span class="preset-name">Stress</span>
+              <span class="preset-sub">100K · 4 engines</span>
+            </button>
+            <button
+              class="preset-btn"
+              onclick="applyPreset('peak')"
+              id="preset-peak"
+            >
+              <span class="preset-name">Peak Load</span>
+              <span class="preset-sub">1M · 8 engines</span>
+            </button>
+            <button
+              class="preset-btn"
+              onclick="applyPreset('ultra')"
+              id="preset-ultra"
+            >
+              <span class="preset-name">Ultra</span>
+              <span class="preset-sub">5M · 16 engines</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Parameters -->
+        <div>
+          <div class="section-label">Parameters</div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Intents <span id="lbl-intents">1,000</span>
+            </div>
+            <input
+              type="range"
+              id="p-intents"
+              min="1000"
+              max="5000000"
+              step="1000"
+              value="1000"
+              oninput="syncLabel('intents', this.value, fmt)"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Rate / sec <span id="lbl-rate">500</span>
+            </div>
+            <input
+              type="range"
+              id="p-rate"
+              min="100"
+              max="200000"
+              step="100"
+              value="500"
+              oninput="syncLabel('rate', this.value, fmt)"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Symbols <span id="lbl-symbols">3</span>
+            </div>
+            <input
+              type="range"
+              id="p-symbols"
+              min="1"
+              max="20"
+              step="1"
+              value="3"
+              oninput="syncLabel('symbols', this.value, (v) => v)"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Engines <span id="lbl-engines">1</span>
+            </div>
+            <input
+              type="range"
+              id="p-engines"
+              min="1"
+              max="16"
+              step="1"
+              value="1"
+              oninput="syncLabel('engines', this.value, (v) => v)"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Buy ratio <span id="lbl-buyratio">50%</span>
+            </div>
+            <input
+              type="range"
+              id="p-buyratio"
+              min="0"
+              max="100"
+              step="5"
+              value="50"
+              oninput="syncLabel('buyratio', this.value, (v) => v + '%')"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Cancel rate <span id="lbl-cancel">5%</span>
+            </div>
+            <input
+              type="range"
+              id="p-cancel"
+              min="0"
+              max="50"
+              step="1"
+              value="5"
+              oninput="syncLabel('cancel', this.value, (v) => v + '%')"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Max wait (s) <span id="lbl-maxwait">30s</span>
+            </div>
+            <input
+              type="range"
+              id="p-maxwait"
+              min="5"
+              max="120"
+              step="5"
+              value="30"
+              oninput="syncLabel('maxwait', this.value, (v) => v + 's')"
+            />
+          </div>
+
+          <div class="param-row" style="margin-bottom: 10px">
+            <div class="param-label">
+              Group size <span id="lbl-group">2</span>
+            </div>
+            <input
+              type="range"
+              id="p-group"
+              min="2"
+              max="8"
+              step="2"
+              value="2"
+              oninput="syncLabel('group', this.value, (v) => v)"
+            />
+          </div>
+
+          <div class="toggle-row" style="margin-top: 4px">
+            <span style="font-size: 11px; color: var(--text-sec)"
+              >Burst mode</span
+            >
+            <label class="toggle">
+              <input type="checkbox" id="p-burst" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Actions -->
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <button class="btn btn-start" id="btn-start" onclick="startSim()">
+            ▶ Start Simulation
+          </button>
+          <button
+            class="btn btn-stop"
+            id="btn-stop"
+            onclick="stopSim()"
+            disabled
+          >
+            ■ Stop
+          </button>
+          <button class="btn btn-reset" id="btn-reset" onclick="resetSim()">
+            ↺ Reset
+          </button>
+        </div>
+      </aside>
+
+      <!-- ── Main ── -->
+      <main id="main">
+        <!-- Progress bar -->
+        <div id="progress-wrap">
+          <div id="progress-track">
+            <div id="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="progress-label">0%</div>
+        </div>
+
+        <!-- KPI bar -->
+        <div id="kpi-bar">
+          <div class="kpi-card">
+            <div class="kpi-label">Intents / sec</div>
+            <div class="kpi-value accent" id="k-ips">0</div>
+            <div class="kpi-sub" id="k-total-sub">0 total</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Matches / sec</div>
+            <div class="kpi-value buy" id="k-mps">0</div>
+            <div class="kpi-sub" id="k-total-mat">0 total</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Avg Latency</div>
+            <div class="kpi-value" id="k-lat">—</div>
+            <div class="kpi-sub" id="k-p99">P99 —</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Queue Depth</div>
+            <div class="kpi-value" id="k-queue">0</div>
+            <div class="kpi-sub" id="k-engines">1 engine</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Cancelled / Timed out</div>
+            <div class="kpi-value sell" id="k-cancel">0</div>
+            <div class="kpi-sub" id="k-timedout">0 timed out</div>
+          </div>
+        </div>
+
+        <!-- Charts + right panel -->
+        <div id="content-row">
+          <!-- Charts column -->
+          <div id="charts-col">
+            <div class="chart-card">
+              <div class="chart-header">
+                <div class="chart-title">Throughput (30 s)</div>
+                <div class="chart-legend">
+                  <div class="legend-item">
+                    <div
+                      class="legend-dot"
+                      style="background: var(--accent)"
+                    ></div>
+                    Intents/s
+                  </div>
+                  <div class="legend-item">
+                    <div
+                      class="legend-dot"
+                      style="background: var(--buy)"
+                    ></div>
+                    Matches/s
+                  </div>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-throughput"></canvas>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-header">
+                <div class="chart-title">Latency Distribution</div>
+                <div class="chart-legend">
+                  <div class="legend-item">
+                    <div
+                      class="legend-dot"
+                      style="background: var(--accent)"
+                    ></div>
+                    Match count
+                  </div>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-latency"></canvas></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-header">
+                <div class="chart-title">Queue Depth (30 s)</div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-queue"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Right column -->
+          <div id="right-col">
+            <!-- Order book -->
+            <div id="order-book">
+              <div class="book-header">
+                <div class="chart-title">Order Book</div>
+                <select
+                  id="symbol-select"
+                  onchange="setActiveSymbol(this.value)"
+                >
+                  <option>BTC-USD</option>
+                </select>
+              </div>
+              <div class="book-cols">
+                <div class="book-side">
+                  <div class="book-side-label buy-label">BUY</div>
+                  <div class="book-rows" id="book-buys"></div>
+                </div>
+                <div class="book-side">
+                  <div class="book-side-label sell-label">SELL</div>
+                  <div class="book-rows" id="book-sells"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shard distribution -->
+            <div id="shard-bar">
+              <div class="section-label" style="margin-bottom: 8px">
+                Shard Distribution
+              </div>
+              <div id="shard-rows">
+                <div class="shard-row">
+                  <div class="shard-label">Engine 0</div>
+                  <div class="shard-track">
+                    <div class="shard-fill" style="width: 0%"></div>
+                  </div>
+                  <div class="shard-count">0</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Match feed -->
+            <div id="match-feed">
+              <div class="chart-title" style="margin-bottom: 8px">
+                Live Match Feed
+              </div>
+              <div id="feed-list"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="/charts.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

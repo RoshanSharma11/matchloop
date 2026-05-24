@@ -1,0 +1,38 @@
+# Internal/planning documents
+PRODUCT.md
+PERFORMANCE_COMPLETE.md
+TEST_RESULTS.md
+TEST_RESULTS_OLD.md
+PERFORMANCE_RESULTS.txt
+PERFORMANCE.md
+PERFORMANCE_ANALYSIS.md
+
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Go build artifacts
+*.out
+*.test
+*.prof
+*.exe
+
+# Compiled binaries
+/bin/
+/dist/
+/simulator
+/matchloop
+
+# Go vendor directory (if not using vendoring)
+vendor/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+test.sh
